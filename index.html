@@ -1,27 +1,32 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <link rel="stylesheet" type="text/css" href="style.css">
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-  <script src="3Dmol.js/build/3Dmol-min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brendan Hall · Computational Drug Discovery</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="3Dmol.js/build/3Dmol-min.js"></script>
+  <script defer src="script.js"></script>
 </head>
 <body>
-  <div id='moleculeViewer'></div>
-  <div class="test">test</div>
-  <div id="info-panel" class="panel">
-    <div class="button-container">
-      <button class="open-about-content btn btn-moving-gradient btn-moving-gradient--purple">About</button>
-      <button class="open-projects-content btn btn-moving-gradient btn-moving-gradient--purple">Projects</button>
-      <button class="open-research-content btn btn-moving-gradient btn-moving-gradient--purple">Research Interests</button>
-      <button class="open-contact-content btn btn-moving-gradient btn-moving-gradient--purple">Contact</button>
-      <button class="close-panel btn close-btn-moving-gradient btn-moving-gradient--purple">&times;</button>
+  <main>
+    <div id="moleculeViewer" aria-hidden="true"></div>
+    <nav aria-label="Explore">
+      <button data-page="about">About</button>
+      <button data-page="research">Research</button>
+      <button data-page="projects">Projects</button>
+      <button data-page="contact">Contact</button>
+    </nav>
+  </main>
+  <dialog aria-label="Portfolio">
+    <div class="controls">
+      <nav aria-label="Sections"></nav>
+      <button id="close" aria-label="Close">&times;</button>
     </div>
-
-    <div id="about-content" class="content">
+    <div id="about-content" class="content" hidden tabindex="0">
       <div class="text-container">
-        <div style="display: flex; justify-content: center; align-items: center;">
-          <img src="headshot.jpg" style="width:auto;height:17vw;">
+        <div class="portrait">
+          <img src="headshot.jpg" alt="Brendan Hall">
         </div>
         <p>
             My name is Brendan Hall and I'm a fifth year PhD student in the Biophysics
@@ -44,11 +49,12 @@
       </div>
     </div>
 
-    <div id="research-content" class="content">
+    <div id="research-content" class="content" hidden tabindex="0">
       <div class="text-container">
         <p class="top-title">
             At a high level I'm interested in cheminformatic and machine learning
-            approaches to drug discovery with an emphasis on virtual screening and molecular docking. 
+            approaches to drug discovery with an emphasis on virtual screening and molecular docking.
+        </p>
           <p>
             While most of my research has focused on improving how we sample molecules from chemical space (Retrieval Augmented Docking),
             I have a longer-term interest in combining these advancements with improved scoring functions.
@@ -65,96 +71,107 @@
             and how these predictions can be more effectively integrated into 
             virtual screening workflows.
           </p>
-        </p>
       </div>
     </div>
 
-    <div id="contact-content" class="content">
+    <div id="contact-content" class="content" hidden tabindex="0">
+      <a href="https://www.linkedin.com/in/brendan-hall-82ab32156/">Brendan Hall on LinkedIn</a>
+    </div>
+
+    <div id="projects-content" class="content" hidden tabindex="0">
       <div class="text-container">
-        <p class="top-title">
-            You can reach me by email at: <a href="mailto:brendan.hall@ucsf.edu">brendan.hall@ucsf.edu</a>
-        </p>
-        <p>
-            You will soon be able to find me on linkedin when I decide to spend a quarter of the time from this site on it.
-        </p>
+        <details>
+          <summary>Retrieval Augmented Docking (RAD)</summary>
+          <div class="project-img-container">
+            <img src="rad.png" alt="Retrieval Augmented Docking">
+          </div>
+          <p>
+              Molecular docking is a method to computationally predict how molecules
+              bind to proteins. Docking the tens to hundreds
+              of billions of commercially available molecules takes significant computational
+              resources and considerable time. We found that organizing chemical
+              libraries into Hierarchical Navigable Small World (HNSW) graphs
+              allows us to recover a majority of the best molecules while docking only a fraction of the total library.
+              We demonstrated this method retrospectively, screening a library of 100 million molecules
+              against 2 receptors with 2 different scoring functions.
+          </p>
+          <p class="citation">
+              <a href="https://pubs.acs.org/doi/full/10.1021/acs.jcim.4c00683">Retrieval Augmented Docking Using Hierarchical Navigable Small Worlds</a><br>
+              <strong>Hall</strong> &amp; Keiser · <i>Journal of Chemical Information and Modeling</i>
+          </p>
+          <p><a href="https://rad.docking.org">Project website</a> · <a href="https://github.com/keiserlab/rad">GitHub</a></p>
+        </details>
+        <details>
+          <summary>Large-scale docking database (lsd.docking.org)</summary>
+          <div class="project-img-container">
+            <img src="lsd.png" alt="lsd.docking.org">
+          </div>
+          <p>
+              While molecular docking campaigns of hundreds of millions to billions of molecules are performed, the results are rarely shared in full.
+              We developed a website providing access to poses, scores, and <i>in vitro</i> results for molecular docking campaigns against
+              11 targets, with 6.3 billion molecules docked and 3729 compounds experimentally tested.
+              We used the new database to train machine learning models to predict docking scores and combined these models with
+              my chemical space exploration method, Retrieval Augmented Docking.
+          </p>
+          <p class="citation">
+              <a href="https://pubs.acs.org/doi/full/10.1021/acs.jcim.5c00394">A Database for Large-Scale Docking and Experimental Results</a><br>
+              <strong>Hall</strong><sup>†</sup>, Tummino<sup>†</sup>, et al. · <i>Journal of Chemical Information and Modeling</i>
+          </p>
+          <p><a href="https://lsd.docking.org">Explore the database</a></p>
+        </details>
+        <details>
+          <summary>Large-scale prospective evaluation of co-folding</summary>
+          <p>
+              We tested how well AlphaFold 3, Boltz-2, and Chai-1 predicted how ligands bind to Mac1,
+              a domain of a SARS-CoV-2 protein. Of 551 ligand structures determined after the models’
+              training cutoffs, 489 were suitable for evaluation. Each model predicted more than half
+              of those poses within 2 Å of the experimental structure.
+          </p>
+          <p>
+              We also tested whether these methods could distinguish binders from non-binders
+              in three virtual screens targeting AmpC β-lactamase, the dopamine D4 receptor,
+              and the σ2 receptor.
+          </p>
+          <p class="citation">
+              <a href="https://elifesciences.org/reviewed-preprints/110475">Large-scale prospective evaluation of co-folding across hundreds of Mac1-ligand complexes and three virtual screens</a><br>
+              Kim<sup>†</sup>, Correy<sup>†</sup>, <strong>Hall</strong><sup>†</sup>, et al. · <i>eLife</i>
+          </p>
+        </details>
+        <details>
+          <summary>Docking library composition and receptor selectivity</summary>
+          <p>
+              Does a docking library’s resemblance to naturally occurring molecules affect how
+              selectively its hits bind? We compared 16 agonists from an ultralarge make-on-demand
+              library with 20 ligands from in-stock libraries. All targeted the serotonin
+              5-HT<sub>2A</sub> receptor.
+          </p>
+          <p>
+              Across 318 G protein-coupled receptors, the two groups showed similar overall
+              selectivity. Within the 5-HT<sub>2</sub> family, however, the make-on-demand
+              agonists were more selective for the target subtype.
+          </p>
+          <p class="citation">
+              <a href="https://pubs.acs.org/jmcmar/article/69/10/12468/5080949/The-Selectivity-Implications-of-Docking-Libraries">The Selectivity Implications of Docking Libraries with Greater and Lesser Similarities to Bio-like Molecules</a><br>
+              <strong>Hall</strong> et al. · <i>Journal of Medicinal Chemistry</i>
+          </p>
+        </details>
+        <details>
+          <summary>Ribosome Profiling Data</summary>
+          <p>
+              Ribosome profiling is a method to identify ribosome pause sites within the transcriptome.
+              In <i>E. coli</i>, the method requires an enzyme that demonstrates significant sequence
+              bias during RNA cleavage, hampering the ability to precisely determine the position of
+              ribosomes. We used 3' count assignment, pooling, and a debiasing method to more accurately
+              predict the location of ribosomes. We used this improved data to show that relative codon stalling rates
+              are not strongly correlated with relative tRNA concentrations as frequently suggested.
+          </p>
+          <p class="citation">
+              Ribosome Profiling Data<br>
+              <strong>Hall</strong> with Daniel Aalberts · <i>Preprint coming soon</i>
+          </p>
+        </details>
       </div>
     </div>
-
-    <div id="projects-content" class="content">
-      <div class="text-container">
-        <p class='project-title top-title'>Retrieval Augmented Docking (RAD)</p>
-        <div class="project-img-container">
-          <img src="rad.png"></img>
-        </div>
-        <p>
-            Molecular docking is a method to computationally predict how molecules
-            bind to proteins. Docking the tens to hundreds
-            of billions of commercially available molecules takes significant computational
-            resources and considerable time. We found that organizing chemical
-            libraries into Hierarchical Navigable Small World (HNSW) graphs
-            allows us to recover a majority of the best molecules while docking only a fraction of the total library. 
-            We demonstrated this method retrospectively, screening a library of 100 million molecules
-            against 2 receptors with 2 different scoring functions.
-        </p>
-        <p>
-            For more info see <a href="https://rad.docking.org"> the website</a>, the 
-            <a href="https://pubs.acs.org/doi/full/10.1021/acs.jcim.4c00683">paper</a>,
-            or the <a href="https://github.com/keiserlab/rad">github repo</a>.
-        </p>
-        <p class='project-title'> <a href=https://lsd.docking.org>lsd.docking.org</a> </p>
-        <div class="project-img-container">
-          <img src="lsd.png"></img>
-        </div>
-        <p>
-            While molecular docking campaigns of hundreds of millions to billions of molecules are performed, the results are rarely shared in full.
-            We developed a website providing access to poses, scores, and <i>in vitro</i> results for molecular docking campaigns against 
-            11 targets, with 6.3 billion molecules docked and 3729 compounds experimentally tested.
-            We used the new database to train machine learning models to predict docking scores and combined these models with
-            my chemical space exploration method, Retrieval Augmented Docking.
-        </p>
-        <p>
-        For more info see <a href="https://pubs.acs.org/doi/full/10.1021/acs.jcim.5c00394">the paper</a>
-        or <a href="https://lsd.docking.org"> the database</a>.
-        </p>
-        <p class='project-title top-title'>Large scale prospective evaluation of co-folding across
-557 Mac1-ligand complexes and three virtual screens</p>
-        <p>
-            While deep learning co-folding methods (Alphafold3, Boltz-2, Chai-1) can help address the challenges 
-            of predicting ligand-bound protein complexes and ranking them, their evaluation has been hampered by data leakage and insufficiently
-            large test sets. We tested the ability of co-folding methods to predict the structures of 557 ligands bound to the SARS-CoV-2 macrodomain.
-            We also assessed whether co-folding methods could rescore molecular docking hit-lists to distinguish true ligands
-            from non-binders among hundreds of molecules tested against AmpC β-lactamase, and the dopamine D4 and the σ2 receptors. 
-        </p>
-        <p>
-            For more info see <a href="https://www.biorxiv.org/content/10.64898/2025.12.25.696505v2">the preprint</a>.
-        </p>
-        <p class='project-title'> Ribosome Profiling Data </p>
-            Ribosome profiling is a method to identify ribosome pause sites within the transcriptome.
-            In E. Coli, the method requires an enzyme that demonstrates significant sequence
-            bias during RNA cleavage, hampering the ability to precisely determine the position of
-            ribosomes. We used 3' count assignment, pooling, and a debiasing method to more accurately
-            predict the location of ribosomes. We used this improved data to show that relative codon stalling rates
-            are not strongly correlated with relative tRNA concentrations as frequently suggested.
-        <p>
-            Preprint coming soon
-        </p>
-        <p class='project-title'> This Website </p>
-        <p>
-            One day I saw that Google was offering .phd domains and figured it was a sign
-            to make my own website (instead of a linkedin). 
-            I wanted something interactive that showcased my interests in small molecule drug discovery. 
-            I saw a cool project called 3Dmol.js which provided nice molecular visualizations and after 
-            modifying it slightly, this is what I ended up with.
-            Hope you like it (and that it mostly worked while you were here) :) 
-        </p>
-      </div>
-    </div>
-
-  </div>
-
-
-  <script src="script.js"></script>
-
-
+  </dialog>
 </body>
 </html>

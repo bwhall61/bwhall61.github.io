@@ -1,393 +1,193 @@
-var DEFAULT_FONT_SIZE = 30;
-var LARGE_FONT_SIZE = 74;
-var CUSTOM_COLOR_SCHEME = {
-    // C: '#551393', // Carbon atoms will be green
-    C: '#4F1E80',
-    O: '#A90000',
-    N: '#0021A3',
-    Cl: '#00A11E',
-    S: '#A7A32F',
-    F: '#077DF2'
-};
-var BOND_COLOR = '#90959D';
-
-
-
-let viewer = $3Dmol.createViewer("moleculeViewer",{
-  disableFog: true,
-  backgroundColor: '#151F32',
-  antialias: false
+const dialog = document.querySelector('dialog');
+const labels = [...document.querySelectorAll('main button')];
+const sections = [...dialog.querySelectorAll('.content')];
+const tabs = labels.map(label => {
+    const tab = label.cloneNode(true);
+    dialog.querySelector('nav').append(tab);
+    label.addEventListener('click', () => showSection(tab));
+    tab.addEventListener('click', () => showSection(tab));
+    return tab;
 });
 
-
-var current_quaternion;
-var current_position;
-var current_conent;
-var current_atom;
-var first_click = false;
-
-const viewportWidth = window.innerWidth;
-const viewportHeight = window.innerHeight;
-
-console.log(viewportWidth);
-console.log(viewportHeight);
-
-function dotProduct(v1, v2){
-    return v1.x * v2.x + v1.y * v2.y + v1.z * v2.z
+function showSection(tab) {
+    if (dialog.open && tab.hasAttribute('aria-current')) return;
+    for (const button of tabs) {
+        if (button === tab) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+    }
+    for (const section of sections) {
+        section.hidden = section.id !== tab.dataset.page + '-content';
+        if (!section.hidden) section.scrollTop = 0;
+    }
+    if (!dialog.open) dialog.showModal();
+    tab.focus();
+    moveTo?.(tabs.indexOf(tab));
 }
 
-function scalarVecMult(s, v){
-  return {x: v.x*s, y: v.y*s, z: v.z*s}
+document.querySelector('#close').onclick = () => dialog.close();
+dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right ||
+        event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+});
+
+const stage = document.querySelector('main');
+let moveTo;
+dialog.addEventListener('close', () => {
+    if (!dialog.open) moveTo?.(-1);
+});
+
+// Rotate the vector from the model center to the selected atom onto +Y.
+function pointUp(atom, view) {
+    const x = atom.x + view[0], y = atom.y + view[1], z = atom.z + view[2];
+    const q = [-z, 0, x, Math.hypot(x, y, z) + y];
+    const length = Math.hypot(...q);
+    return length < 1e-8 ? [1, 0, 0, 0] : q.map(n => n / length);
 }
 
-function vecMag(v){
-  return Math.sqrt(v.x * v.x +  v.y * v.y + v.z * v.z)
-}
-
-function drawVector(viewer, start, end, color, radius) {
-    // Define the arrow as a shape
-    var arrow = {};
-    arrow.start = start;
-    arrow.end = end;
-
-    // Create a cylinder representing the vector
-    viewer.addCylinder({
-        start: arrow.start,
-        end: arrow.end,
-        radius: radius || 0.1, // default radius if not provided
-        color: color || "red", // default color if not provided
-        fromCap: true,
-        toCap: false
+async function loadMolecule() {
+    const id = Math.floor(Math.random() * 15);
+    const response = await fetch('sdfs/' + id + '.sdf');
+    if (!response.ok) throw new Error('Could not load molecule');
+    const viewer = $3Dmol.createViewer('moleculeViewer', {
+        disableFog: true, backgroundAlpha: 0, antialias: true
     });
+    viewer.addModel(await response.text(), 'sdf');
+    viewer.setStyle({}, {
+        stick: {radius: .18, color: '#a5afc4'},
+        sphere: {radius: .5, colorscheme: {
+            C: '#8455cf', O: '#ed4956', N: '#367fff',
+            Cl: '#36bc87', S: '#e2bc49', F: '#55cde9'
+        }}
+    });
+    const atoms = viewer.selectedAtoms({});
+    if (atoms.length < labels.length) throw new Error('Incomplete molecule');
 
+    function fit() {
+        viewer.resize();
+        viewer.zoomTo();
+        const {width, height} = stage.getBoundingClientRect();
+        viewer.zoom(Math.max(80, Math.min(width - 116, height * .82)) / height);
+        return viewer.getView();
+    }
 
-    // Refresh the viewer to update the display
+    let home = fit();
     viewer.render();
-}
-
-function calculateRotation(v1, v2) {
-    // First, normalize the vectors
-    const mag_v1 = Math.sqrt(v1.x*v1.x + v1.y*v1.y + v1.z*v1.z);
-    const mag_v2 = Math.sqrt(v2.x*v2.x + v2.y*v2.y + v2.z*v2.z);
-
-    const norm_v1 = { x: v1.x/mag_v1, y: v1.y/mag_v1, z: v1.z/mag_v1 };
-    const norm_v2 = { x: v2.x/mag_v2, y: v2.y/mag_v2, z: v2.z/mag_v2 };
-
-    // Compute the cross product to get the axis
-    const axis = {
-        x: norm_v1.y * norm_v2.z - norm_v1.z * norm_v2.y,
-        y: norm_v1.z * norm_v2.x - norm_v1.x * norm_v2.z,
-        z: norm_v1.x * norm_v2.y - norm_v1.y * norm_v2.x
-    };
-
-    // Normalize the axis
-    const mag_axis = Math.sqrt(axis.x*axis.x + axis.y*axis.y + axis.z*axis.z);
-    const norm_axis = { x: axis.x/mag_axis, y: axis.y/mag_axis, z: axis.z/mag_axis };
-
-    // Compute the angle using dot product and inverse cosine
-    const dot_product = norm_v1.x*norm_v2.x + norm_v1.y*norm_v2.y + norm_v1.z*norm_v2.z;
-    const angleInRadians = Math.acos(dot_product);
-
-    // Compute the quaternion
-    const halfAngle = angleInRadians / 2;
-    const q = {
-        c: Math.cos(halfAngle),
-        i: norm_axis.x * Math.sin(halfAngle),
-        j: norm_axis.y * Math.sin(halfAngle),
-        k: norm_axis.z * Math.sin(halfAngle)
-    };
-
-    return q;
-}
-
-function openPanel(atom, labels, centerOfMass, content, labelsToIncrease, labelsToShrink, labelsToDefault){
-    let atomToCenter = new $3Dmol.Vector3(atom.x, atom.y, atom.z);
-    let upDirection;
-
-    let proj = scalarVecMult(dotProduct(atomToCenter, centerOfMass) / dotProduct(centerOfMass, centerOfMass), centerOfMass)
-    let projMag = vecMag(proj)
-
-    if (projMag < vecMag(centerOfMass)){
-        upDirection = new $3Dmol.Vector3(-1, -1, 0);
-
-    } else {
-        upDirection = new $3Dmol.Vector3(1, 1, 0);
-    }
-
-    if (!first_click){
-      current_quaternion = {c: viewer.rotationGroup.quaternion.w,
-         i: viewer.rotationGroup.quaternion.x,
-         j: viewer.rotationGroup.quaternion.y,
-         k: viewer.rotationGroup.quaternion.z};
-      current_position = viewer.modelToScreen(atom);
-      current_atom = atom;
-      first_click = true;
-    }
-
-    let new_quaternion = calculateRotation(atomToCenter, upDirection);
-
-    // viewer.rotateWQ(new_quaternion, 50*viewportWidth/100, 10*viewportHeight/100, atom, 2000, labels,
-    //   labelsToIncrease, labelsToShrink, labelsToDefault,
-    //   LARGE_FONT_SIZE, DEFAULT_FONT_SIZE, fixedPath=1);
-    viewer.rotateWQ(new_quaternion, 50*screen.width/100, 10*screen.height/100, atom, 2000, labels,
-      labelsToIncrease, labelsToShrink, labelsToDefault,
-      LARGE_FONT_SIZE, DEFAULT_FONT_SIZE, fixedPath=1);
-
-    document.getElementById('info-panel').classList.add('open');
-
-    document.querySelectorAll('.btn').forEach(function(btn) {
-      btn.classList.remove('highlight');
+    // Pick distinct outer atoms near the four corners of the initial view.
+    const available = viewer.modelToScreen(atoms).map((point, i) => ({...point, atom: atoms[i]}));
+    const anchors = labels.map((label, i) => {
+        const x = i % 2 ? stage.clientWidth : 0;
+        const y = i > 1 ? stage.clientHeight : 0;
+        const distance = point => Math.hypot(point.x - x, point.y - y);
+        available.sort((a, b) => distance(a) - distance(b));
+        const {atom} = available.shift();
+        viewer.setClickable({index: atom.index}, true, () => showSection(tabs[i]));
+        return atom;
     });
 
-    if (content == "Research"){
-          current_content = 'research-content'
-          document.querySelector('.open-research-content').classList.add('highlight');
-          document.getElementById('research-content').classList.add('open');
-    } else if (content == "Contact"){
-          current_content = 'contact-content'
-          document.querySelector('.open-contact-content').classList.add('highlight');
-          document.getElementById('contact-content').classList.add('open');
-    } else if (content == "About"){
-          current_content = 'about-content'
-          document.querySelector('.open-about-content').classList.add('highlight');
-          document.getElementById('about-content').classList.add('open');
-    } else if (content == "Projects"){
-          current_content = 'projects-content'
-          document.querySelector('.open-projects-content').classList.add('highlight');
-          document.getElementById('projects-content').classList.add('open');
-    }
+    let active = -1;
+    let frame = 0;
+    let offset = {x: 0, y: 0};
+    viewer.render();
+    stage.classList.add('ready');
 
-}
-
-function closePanel(){
-    var panel = document.getElementById('info-panel');
-    var content = document.getElementById(current_content);
-
-    // Applying a different transition when closing the panel
-    panel.style.transition = "right 2s 0.5s"; // Change the transition as needed
-    content.style.transition = "right 2s"; // Change the transition and delay as needed
-
-    panel.classList.remove('open');
-    content.classList.remove('open');
-
-    // Resetting the transition back to the original after the transition ends
-    panel.addEventListener('transitionend', function() {
-        panel.style.transition = "right 2s";
-    });
-
-    content.addEventListener('transitionend', function() {
-        content.style.transition = "right 2s 0.5s";
-    });
-}
-
-function getCOM(atoms){
-     let totalMass = 0;
-     let centerX = 0;
-     let centerY = 0;
-     let centerZ = 0;
-
-     atoms.forEach(atom => {
-         totalMass += 1;
-         centerX += atom.x;
-         centerY += atom.y;
-         centerZ += atom.z;
-     });
-
-     centerX /= totalMass;
-     centerY /= totalMass;
-     centerZ /= totalMass;
-
-     // drawVector(viewer, {x: 0, y: 0, z:0}, {x: centerX, y: centerY, z: centerZ}, "green", 0.2);
-     return { x: centerX, y: centerY, z: centerZ };
-}
-
-function getKFurthestAtoms(k, point, n) {
-    let atoms = viewer.selectedAtoms({});
-
-    // Calculate distances and store atoms with their distances
-    let distances = atoms.map(atom => {
-        const distance = Math.sqrt(
-            Math.pow(atom.x - point.x, 2) +
-            Math.pow(atom.y - point.y, 2) +
-            Math.pow(atom.z - point.z, 2)
-        );
-        return {atom, distance};
-    });
-
-    // Sort atoms based on distances in descending order
-    distances.sort((a, b) => b.distance - a.distance);
-
-    // Get the k furthest atoms
-    let furthestAtoms = distances.slice(0, k).map(item => item.atom);
-
-    // Function to calculate the distance between two atoms
-    function distanceBetween(atom1, atom2) {
-        return Math.sqrt(
-            Math.pow(atom1.x - atom2.x, 2) +
-            Math.pow(atom1.y - atom2.y, 2) +
-            Math.pow(atom1.z - atom2.z, 2)
-        );
-    }
-
-    // Select n atoms from the k furthest atoms that are maximally distant from each other
-    let selectedAtoms = [];
-    selectedAtoms.push(furthestAtoms[0]); // Start with the first atom
-
-    for (let i = 1; i < n; i++) {
-        let maxMinDistance = -Infinity;
-        let nextAtom = null;
-
-        for (let atom of furthestAtoms) {
-            if (!selectedAtoms.includes(atom)) {
-                // Calculate the minimum distance from this atom to all selected atoms
-                let minDistance = Math.min(...selectedAtoms.map(selectedAtom => distanceBetween(atom, selectedAtom)));
-
-                // Pick the atom that maximizes this minimum distance
-                if (minDistance > maxMinDistance) {
-                    maxMinDistance = minDistance;
-                    nextAtom = atom;
+    function positionLabels() {
+        const rect = stage.getBoundingClientRect();
+        const points = viewer.modelToScreen(anchors);
+        points.forEach((point, i) => {
+            point.x -= rect.left + window.scrollX;
+            point.y -= rect.top + window.scrollY;
+            point.atomX = point.x;
+            point.atomY = point.y;
+            point.width = labels[i].offsetWidth;
+            if (active < 0) {
+                const edge = point.width / 2 + 4;
+                point.x = Math.max(edge, Math.min(rect.width - edge, point.x));
+                point.y = Math.max(24, Math.min(rect.height - 24, point.y));
+            }
+        });
+        // Separate labels when two atoms line up along the viewing axis.
+        if (active < 0) {
+            const placed = [];
+            for (const point of points) {
+                const base = point.y;
+                for (const dy of [0, 48, -48, 96, -96, 144, -144]) {
+                    const y = base + dy;
+                    if (y < 22 || y > rect.height - 22) continue;
+                    if (placed.every(p => Math.abs(p.x - point.x) >= (p.width + point.width) / 2 + 4 || Math.abs(p.y - y) >= 47)) {
+                        point.y = y;
+                        break;
+                    }
                 }
+                placed.push(point);
             }
         }
+        labels.forEach((label, i) => {
+            // Track the atom immediately, easing only the collision adjustment.
+            const {x, y, atomX, atomY} = points[i];
+            label.style.translate = `calc(${atomX}px - 50%) calc(${atomY}px - 50%)`;
+            label.style.transform = `translate(${x - atomX}px, ${y - atomY}px)`;
+        });
+        return points;
+    }
 
-        if (nextAtom) {
-            selectedAtoms.push(nextAtom);
+    function shift(x, y) {
+        offset = {x, y};
+        stage.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    }
+
+    moveTo = (index, instant = false) => {
+        cancelAnimationFrame(frame);
+        const from = viewer.getView();
+        const start = offset;
+        if (active < 0 && index >= 0 && !frame) home = from;
+        active = index;
+        const opening = index >= 0;
+        const target = home.slice();
+        let end = {x: 0, y: 0};
+        if (opening) {
+            target.splice(4, 4, ...pointUp(anchors[index], home));
+            // Measure the final projection before painting. Translate the entire
+            // scene by an absolute amount, never by a prior animation's delta.
+            viewer.setView(target);
+            const atom = positionLabels()[index];
+            const panel = dialog.getBoundingClientRect();
+            end = {x: panel.left + panel.width / 2 - atom.x, y: dialog.offsetTop / 2 - atom.y};
         }
-    }
+        labels.forEach((label, i) => {
+            label.classList.toggle('selected', i === index);
+            label.style.scale = i === index ? Math.min(2.4, dialog.offsetTop / 44) : 1;
+        });
 
-    return selectedAtoms;
-
-    // return furthestAtoms;
-}
-
-
-let seed = 3;
-function random() {
-    var x = Math.sin(seed++) * 10000;
-    return x - Math.floor(x);
-}
-
-
-let randomMol = Math.floor(Math.random() * 15);
-
-$.get(`sdfs/${randomMol}.sdf`, function(data) {
-    viewer.addModel(data, 'sdf');
-    viewer.zoomTo();
-
-    if (screen.width < 480){
-        viewer.zoom(0.4)
-    }
-
-    let style = {
-        stick: {radius: 0.2, color: BOND_COLOR},
-        sphere: {radius: 0.5, colorscheme: CUSTOM_COLOR_SCHEME}
+        // Antipodal quaternions represent the same orientation. Take the short arc.
+        if (target.slice(4).reduce((sum, n, i) => sum + n * from[i + 4], 0) < 0) {
+            for (let i = 4; i < 8; i++) target[i] *= -1;
+        }
+        const duration = instant || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 720;
+        const startTime = performance.now();
+        function tick(now) {
+            const t = duration ? Math.min(1, Math.max(0, (now - startTime) / duration)) : 1;
+            const ease = t * t * (3 - 2 * t);
+            const view = from.map((v, i) => v + (target[i] - v) * ease);
+            const length = Math.hypot(...view.slice(4));
+            for (let i = 4; i < 8; i++) view[i] /= length;
+            viewer.setView(view);
+            shift(start.x + (end.x - start.x) * ease, start.y + (end.y - start.y) * ease);
+            frame = t < 1 ? requestAnimationFrame(tick) : 0;
+        }
+        tick(startTime);
     };
-    viewer.setStyle(style);
 
-    let allatoms = viewer.selectedAtoms({});
-    const centerOfMass = getCOM(allatoms);
-    let atoms = getKFurthestAtoms(10, centerOfMass, 4);
+    viewer.setViewChangeCallback(positionLabels);
+    new ResizeObserver(() => {
+        const rotation = active < 0 && !frame ? viewer.getView().slice(4) : home.slice(4);
+        home = [...fit().slice(0, 4), ...rotation];
+        moveTo(active, true);
+    }).observe(stage);
+}
 
-
-    let selectedAtoms = [];
-    let labels = [];
-    let labelNames = ["Research", "About", "Contact", "Projects"];
-    let randomIndex;
-    while (selectedAtoms.length < 4) {
-        randomIndex = Math.floor(random() * atoms.length);
-        // Ensure the atom is not already selected
-        if (!selectedAtoms.includes(atoms[randomIndex])) {
-            selectedAtoms.push(atoms[randomIndex]);
-        }
-    }
-
-    for (let i = 0; i < selectedAtoms.length; i++) {
-        let atomLabel = viewer.addLabel(labelNames[i], {
-            font: 'Arial',
-            position: selectedAtoms[i],
-            showBackground: false,
-            fontSize: DEFAULT_FONT_SIZE,
-            alignment: "center"
-        });
-
-        labels.push(atomLabel)
-
-        viewer.setClickable({serial: selectedAtoms[i].serial}, true, function(atom) {
-            openPanel(atom, labels, centerOfMass, labelNames[i], [i], [0, 1, 2, 3].filter(element => element !== i), []);
-        });
-    }
-
-    document.querySelectorAll('.close-panel').forEach(function(element) {
-        element.addEventListener('click', function() {
-          document.querySelectorAll('.btn').forEach(function(btn) {
-            btn.classList.remove('highlight');
-          });
-          closePanel();
-          viewer.rotateWQ(current_quaternion, current_position.x, current_position.y, current_atom, 2000, labels,
-             [], [], [0,1,2,3], LARGE_FONT_SIZE, DEFAULT_FONT_SIZE, fixedPath=1);
-        });
-    });
-
-    document.querySelectorAll('.open-research-content').forEach(function(element) {
-        element.addEventListener('click', function() {
-            document.querySelectorAll('.btn').forEach(function(btn) {
-              btn.classList.remove('highlight');
-            });
-
-            // Highlight the clicked button
-            this.classList.add('highlight');
-            closePanel();
-            openPanel(selectedAtoms[0], labels, centerOfMass, labelNames[0], [0], [1,2,3], []);
-        });
-    });
-
-    document.querySelectorAll('.open-about-content').forEach(function(element) {
-        element.addEventListener('click', function() {
-            document.querySelectorAll('.btn').forEach(function(btn) {
-              btn.classList.remove('highlight');
-            });
-
-            // Highlight the clicked button
-            this.classList.add('highlight');
-            closePanel();
-            openPanel(selectedAtoms[1], labels, centerOfMass, labelNames[1], [1], [0,2,3], [] );
-        });
-    });
-
-    document.querySelectorAll('.open-contact-content').forEach(function(element) {
-        element.addEventListener('click', function() {
-            document.querySelectorAll('.btn').forEach(function(btn) {
-              btn.classList.remove('highlight');
-            });
-
-            // Highlight the clicked button
-            this.classList.add('highlight');
-            closePanel();
-            openPanel(selectedAtoms[2], labels, centerOfMass, labelNames[2], [2], [0,1,3], [] );
-        });
-    });
-
-    document.querySelectorAll('.open-projects-content').forEach(function(element) {
-        element.addEventListener('click', function() {
-            document.querySelectorAll('.btn').forEach(function(btn) {
-              btn.classList.remove('highlight');
-            });
-
-            // Highlight the clicked button
-            this.classList.add('highlight');
-            closePanel();
-            openPanel(selectedAtoms[3], labels, centerOfMass, labelNames[3], [3], [0,1,2], [])
-        });
-    });
-
-    // let el =document.querySelector('.test')
-    // el.innerHTML='<span>This window is '+window.innerWidth+'px wide</span>'
-
-    viewer.render();
-
+loadMolecule().catch(error => {
+    console.warn('Molecule unavailable', error);
+    stage.classList.remove('ready');
 });
-
-
-// window.addEventListener('resize', function() {
-//     viewer.resize();
-// });

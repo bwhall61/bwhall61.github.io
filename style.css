@@ -1,202 +1,164 @@
-html, body {
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    overflow: hidden;
     height: 100vh;
-    width: 100vw;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    background-color: #151F32;
+    height: 100dvh;
+    background: radial-gradient(ellipse at center, #233450, #101929 76%);
+    color: #f5f7ff;
+    font: 1rem/1.6 system-ui, sans-serif;
+    text-align: center;
 }
-
-
-#moleculeViewer {
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100%;
-}
-
-#moleculeViewer canvas{
-    width:100% !important;
-    height:100% !important;
-    max-width: 100%;
-    position:unset !important;
-    overflow:hidden !important; 
-}
-
-.panel {
-    position: fixed;
-    top: 15vh;
-    right:-100%;
-    /* right: -55vw; */
-    width: 50%;
-    height: 80%;
-    background:rgb(30 43 60 / 70%);
-    /* background-color: rgb(35 93 102 / 50%); */
-    transition: right 2s;
-    padding:0.5em;
-    border-radius: 2vw;
-    
-}
-
-.panel.open {
-    right:25%;
-    /* right: 5vw; */
-}
-
-.content {
-    color: white;
-    position: fixed;
-    right:-100%;
-    width: 50vw;
-    height: 80vh;
-    transition: right 2s 0.5s;
-    flex-direction: column;
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    padding-top: 3vh;
-}
-
-.content.open {
-    right:25%;
-    /* right: 5vw; */
-}
-
-.button-container {
-    display: flex;
-    gap: 10px;
-    width:100%;
-    margin-top: 0.5em;
-}
-
-.button-container button {
-    flex: 1; /* Makes buttons take equal space */
-    min-width: 80px; /* Prevents them from shrinking too much */
-    max-height: 80px;
-}
-
-.text-container {
-    width:100%;
-    font-family: Arial, Helvetica, sans-serif;
-    text-align: left;
-    font-size: 1.25em;
-    overflow: auto;
-    max-height: 70vh;
-}
-
-.text-container p {
-    text-align: left;
-}
-
-
-.project-title {
-    font-weight: bold;
-    font-size: 1.35em;
-    text-decoration: underline;
-}
-
-.top-title {
-  margin-block-start: 0;
-}
-
-.project-img-container {
-    width: auto;
-    height: 13vw;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-.project-img-container img {
-    width: auto;
+main { position: absolute; inset: 0; }
+#moleculeViewer, main nav {
+    position: absolute;
+    inset: 0;
+    width: 100%;
     height: 100%;
 }
-
-.btn{
-	display:block;
-	font-family: Arial, Helvetica, sans-serif;
-	text-transform: uppercase;
-	position: relative;
-	cursor: pointer;
-    font-size: 16px;
+#moleculeViewer { cursor: grab; touch-action: none; }
+#moleculeViewer:active { cursor: grabbing; }
+main nav { pointer-events: none; }
+main:not(.ready) nav {
+    margin: auto;
+    width: 86%;
+    height: 62%;
+    display: grid;
+    grid-template-columns: auto auto;
+    place-content: space-between;
 }
-
-.close-btn-moving-gradient{
-  background: none;
-  margin-left: 1vw;
-  height: 4vh;
-  width: 4vw;
-  font-size: 24px;
-  font-weight: 600;
-  color: #fff;
-  cursor: pointer;
-  border: none;
-  background-size: 300% 100%;
-  border-radius: 3.5vw;
-  -moz-transition: all .5s ease-in-out;
-  -o-transition: all .5s ease-in-out;
-  -webkit-transition: all .5s ease-in-out;
-  transition: all .5s ease-in-out;
+.ready button {
+    position: absolute;
+    top: 0;
+    left: 0;
+    translate: -50% -50%;
+    padding: .25em .65em;
+    background: #121c31d9;
+    border-color: #c4baff70;
+    text-shadow: 0 1px 3px #101929;
+    transition: opacity .25s, background .15s, scale .55s, transform .16s ease-out;
 }
-
-.btn-moving-gradient{
-	height: 6vh;
-	width: 10vw;
-	font-weight: 600;
-	color: #fff;
-	cursor: pointer;
-	border: none;
-	background-size: 300% 100%;
-	border-radius: 0.75em;
-	-moz-transition: all .5s ease-in-out;
-	-o-transition: all .5s ease-in-out;
-	-webkit-transition: all .5s ease-in-out;
-	transition: all .5s ease-in-out;
+.ready button:hover { background: #453773; }
+.ready button.selected {
+    z-index: 1;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    text-shadow: 0 2px 6px #070c18, 0 0 12px #070c18;
 }
-
-.btn:hover {
-	background-position: 100% 0;
-	-moz-transition: all .5s ease-in-out;
-	-o-transition: all .5s ease-in-out;
-	-webkit-transition: all .5s ease-in-out;
-	transition: all .5s ease-in-out;
+.ready:has(.selected) button:not(.selected) { opacity: 0; }
+button {
+    font: inherit;
+    font-weight: 550;
+    color: inherit;
+    border: none;
+    background: transparent;
+    border-radius: 2rem;
+    min-height: 44px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
 }
-
-.highlight {
-    background-color: rgba(138, 43, 226, 0.2);
-    border: 2px solid #8a2be2;
-    box-shadow: 0 0 8px #c29ed8;
+main button {
+    pointer-events: auto;
+    font-size: clamp(1rem, 2.25vmin, 1.4rem);
+    padding: .55em 1.35em;
+    background: #202e48;
+    border: 1px solid #9999d4;
+    box-shadow: 0 5px 20px #06091342;
 }
-
-.btn-moving-gradient--purple{
-	background-image: linear-gradient(to right,hsl(246, 45%, 38%), hsl(296, 45%, 38%), hsl(276, 45%, 38%) , #3D348B);
+button:hover, button[aria-current] {
+    background: #473e78;
+    border-color: #c9bdff;
 }
-
-a {
-    color: #75A8EB;
+:focus-visible { outline: 3px solid #92dfff; outline-offset: 2px; }
+dialog {
+    width: min(94vw, 46rem);
+    --space: clamp(60px, 16dvh, 9rem);
+    inset: var(--space) 0 auto;
+    margin: 0 auto;
+    height: min(48rem, calc(96dvh - var(--space)));
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 1px solid #425375;
+    border-radius: 1.3rem;
+    background: #18253cf7;
+    color: inherit;
+    text-align: left;
 }
-
-a:visited {
-    color: #75A8EB;
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: transparent; }
+.controls, dialog nav { display: flex; align-items: center; }
+.controls { padding: .75rem; border-bottom: 1px solid #364562; }
+dialog nav { flex: 1; justify-content: space-evenly; }
+dialog nav button { padding: 0 1em; }
+#close { width: 44px; font-size: 1.6rem; line-height: 1; }
+.content {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: clamp(1.15rem, 4vw, 2.5rem);
+    font-size: clamp(1rem, 2vw, 1.125rem);
+    overflow-wrap: anywhere;
+    outline-offset: -4px;
 }
-
-a:hover {
-    color: #CBC3E3;
+.text-container > :first-child { margin-top: 0; }
+#projects-content { padding-block: .75rem; }
+.citation {
+    border-left: 2px solid #9999d4;
+    padding-left: .85rem;
+    color: #ccd6ea;
+    font-size: .95em;
 }
-
-
-@media (max-device-width: 480px){
-    .panel{
-        width: 90%;
-       
-    }
-    .panel.open{
-        right:5%;
-    }
-    .content{
-        width:90%;
-        font-size: 40px;
-    }
-    .content.open{
-        right:5%;
-    }
+.citation strong { color: #fff; }
+details + details { border-top: 1px solid #364562; }
+summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.1rem .25rem;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+summary::after {
+    content: "";
+    width: .48em;
+    height: .48em;
+    flex: none;
+    margin-right: .35rem;
+    border: solid #bcb1ff;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+details[open] summary::after { transform: rotate(225deg); }
+summary:hover, details[open] summary { color: #ccc5ff; }
+details > p:first-of-type { margin-top: 0; }
+.project-img-container { margin-bottom: 1rem; }
+img {
+    display: block;
+    max-width: 100%;
+    max-height: 16rem;
+    margin: auto;
+    border-radius: .7rem;
+}
+.portrait img { max-height: 12rem; }
+a { color: #a6ccff; text-underline-offset: .2em; }
+@media (max-width: 560px) {
+    .controls { padding: .4rem .25rem; }
+    dialog nav { display: grid; grid-template-columns: 1fr 1fr; }
+    dialog nav button { padding: 0 .25em; }
+    main button { padding: .45em .9em; }
+}
+@media (max-height: 500px) {
+    .controls { padding-block: .25rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    dialog[open] { animation: enter .32s .32s ease-out backwards; }
+    @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ready button { transition: none; }
 }
